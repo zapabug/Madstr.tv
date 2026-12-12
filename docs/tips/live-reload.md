@@ -25,7 +25,7 @@ This document explains how to set up wireless live reload for the TV app using C
 *   **Enable Developer Options:** Go to TV Settings -> About -> Find the "Build number" and tap it 7 times until you see a message saying "You are now a developer!".
 *   **Enable Debugging:** Go back to Settings, find the new "Developer options" menu.
     *   Enable "USB debugging".
-    *   Look for an option like "ADB over network", "Network debugging", or "Wireless debugging" and enable it. Note the IP address and port displayed (e.g., `192.168.1.75:5555`). If only an IP is shown, the default port is usually `5555`.
+    *   Look for an option like "ADB over network", "Network debugging", or "Wireless debugging" and enable it. Note the IP address and port displayed (e.g., `<tv-ip>:5555`). If only an IP is shown, the default port is usually `5555`.
 *   *(Alternative if "ADB over network" isn't directly available):*
     *   Connect the TV to your computer via a USB cable *once*.
     *   Open a terminal on your computer and run `adb devices` to ensure the TV is listed.
@@ -39,9 +39,9 @@ This document explains how to set up wireless live reload for the TV app using C
     ```bash
     adb connect <YOUR_TV_IP_ADDRESS>:<PORT>
     ```
-    *Example:* `adb connect 192.168.1.75:5555`
+    *Example:* `adb connect <tv-ip>:5555`
 *   **Authorize Connection:** Look at your TV screen. A prompt asking "Allow USB debugging?" should appear. Check the box for "Always allow from this computer" and select "OK" or "Allow".
-*   **Verify Connection:** Run the connect command again or run `adb devices`. You should see your TV listed as connected (e.g., `192.168.1.75:5555 device`).
+*   **Verify Connection:** Run the connect command again or run `adb devices`. You should see your TV listed as connected (e.g., `<tv-ip>:5555 device`).
 
 **4. Run Capacitor Live Reload:**
 
@@ -54,7 +54,7 @@ This document explains how to set up wireless live reload for the TV app using C
     ```bash
     npx cap run android --live-reload
     ```
-*   **Select Target:** If prompted, use the arrow keys to select your connected TV (e.g., "Vestel Cosmos (192.168.1.75:5555)") and press Enter.
+*   **Select Target:** If prompted, use the arrow keys to select your connected TV (e.g., "Vestel Cosmos (<tv-ip>:5555)") and press Enter.
 *   The command will run in the foreground, showing logs. The app should launch on your TV.
 
 **5. Develop with Live Reload:**
