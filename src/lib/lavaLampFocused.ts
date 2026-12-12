@@ -204,10 +204,11 @@ export function startLavaLamp(canvas: HTMLCanvasElement, tap: SoundTap, random: 
   const ease = (cur: number, target: number, dt: number, up: number, down: number) =>
     cur + (target - cur) * (1 - Math.exp(-dt * (target > cur ? up : down)));
   const frame = (now: number) => {
+    if (lost) return;
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (dt <= 0 || lost) return;
+    if (dt <= 0) return;
     clock += dt;
     lt += dt * LAVA_RATE;
     const b = tap.read(dt);
@@ -227,7 +228,9 @@ export function startLavaLamp(canvas: HTMLCanvasElement, tap: SoundTap, random: 
       bind('uDye', wax.rd);
     });
   };
-  const onLost = (e: Event) => { e.preventDefault(); lost = true; };
+  // A lost context (a GPU reset) stops the loop; preventDefault lets the browser restore it, and the component
+  // then starts a fresh lamp (LavaLamp.tsx).
+  const onLost = (e: Event) => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); };
   canvas.addEventListener('webglcontextlost', onLost);
   raf = requestAnimationFrame(frame);
   return () => {

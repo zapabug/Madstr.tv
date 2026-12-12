@@ -23,15 +23,20 @@ export function LavaLamp() {
   const lava = useLava();
   const on = useLampWanted() && lava.on;
   const canvas = useRef<HTMLCanvasElement>(null);
+  // Bumped when a lost WebGL context comes back: the lamp starts again on a fresh canvas (audit 2026-12-12 L4).
+  const [restarts, setRestarts] = useState(0);
   useEffect(() => {
     const el = canvas.current;
     if (!on || !el) return;
+    const restored = () => setRestarts(n => n + 1);
+    el.addEventListener('webglcontextrestored', restored);
     const tap = createSoundTap(player.soundElement);
     const start = lava.style === 'focused' ? startFocusedLavaLamp : startLavaLamp;
     const stop = start(el, tap);
-    if (!stop) { tap.close(); return; } // no WebGL2 float textures: black, as before
-    return () => { stop(); tap.close(); };
-  }, [on, lava.style]);
-  // A fresh canvas per style: the two lamps compile different shaders and should not share a live WebGL context.
-  return on ? <canvas key={lava.style} ref={canvas} className="lava-lamp" aria-hidden="true" /> : null;
+    if (!stop) { tap.close(); return () => el.removeEventListener('webglcontextrestored', restored); } // no WebGL2 float textures: black, as before
+    return () => { el.removeEventListener('webglcontextrestored', restored); stop(); tap.close(); };
+  }, [on, lava.style, restarts]);
+  // A fresh canvas per style (and per restart): the two lamps compile different shaders and should not share a
+  // live WebGL context.
+  return on ? <canvas key={`${lava.style}:${restarts}`} ref={canvas} className="lava-lamp" aria-hidden="true" /> : null;
 }
