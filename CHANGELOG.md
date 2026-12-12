@@ -3,6 +3,17 @@
 Release notes for the Android app on zapstore (`zapstore.yaml` → `release_notes`). The web app at
 pleb.world/jukestr gets the same changes as they are deployed.
 
+## [1.9] - 2026-12-12
+
+Steadier and more private.
+
+- **A way back instead of a black screen**: if something from a relay or a feed breaks a screen, that screen
+  shows "This screen broke" with Back to the board, ready for the remote's OK.
+- **Your login stays on this device**: the app's data (your saved login, feeds, votes) is no longer copied
+  into Android backups or onto a new phone. On a new phone, log in again.
+- **Cancel means cancel**: a QR login you cancelled is no longer remembered at the next start.
+- **The lava lamp recovers** after a graphics reset instead of freezing.
+
 ## [1.8] - 2026-11-22
 
 Two lava lamp looks, an off switch, and no gaps on big screens.
