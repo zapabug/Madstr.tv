@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EventStoreProvider } from 'applesauce-react/providers';
 import { App } from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { OwnProvider } from './data/own.tsx';
 import { restoreAccounts } from './lib/accounts.ts';
 import { eventStore } from './lib/applesauce.ts';
@@ -29,9 +30,11 @@ else startWebMediaSession();
 createRoot(root).render(
   <StrictMode>
     <EventStoreProvider eventStore={eventStore}>
-      <OwnProvider>
-        <App />
-      </OwnProvider>
+      <ErrorBoundary recover="reload">
+        <OwnProvider>
+          <App />
+        </OwnProvider>
+      </ErrorBoundary>
     </EventStoreProvider>
   </StrictMode>,
 );

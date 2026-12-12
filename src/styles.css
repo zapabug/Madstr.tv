@@ -3317,6 +3317,13 @@ a.chip-btn {
 }
 
 /* feat-tv-remote TV3-4: "Leave Juke⚡tr?" on a TV, in the look of Radio's genre picker */
+/* A screen that failed to draw: the leave card, in place of the screen (ErrorBoundary.tsx). */
+.crash {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  padding: 16px;
+}
 .leave-back {
   position: fixed;
   inset: 0;

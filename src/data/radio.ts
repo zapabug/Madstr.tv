@@ -4,14 +4,15 @@ import { use$ } from 'applesauce-react/hooks';
 import type { Filter, NostrEvent } from 'applesauce-core/helpers';
 import { RELAYS, eventStore, pool } from '../lib/applesauce.ts';
 import type { MediaItem } from '../lib/media.ts';
-import { LIVE_KIND, MAX_LOADED, PAGE, RADIO_RELAY, STATION_KIND, liveFromEvent, perWord, stationFromEvent, takeTurns } from '../lib/radio.ts';
+import { LIVE_KIND, MAX_LOADED, PAGE, STATION_KIND, liveFromEvent, perWord, stationFromEvent, takeTurns } from '../lib/radio.ts';
+import { LIVE_RELAY, RADIO_RELAY } from '../lib/relays.ts';
 import { unlimited, useRelayFeed } from './nostr.ts';
 
 // Where Radio's stations and live shows come from (feat-radio §RA2, §RA3b). Nothing waits on a relay: the lists
 // fill as events arrive, and the device cache puts the stations seen before back in at once.
 
 export const STATION_RELAYS: readonly string[] = [...new Set([RADIO_RELAY, ...RELAYS])];
-export const LIVE_RELAYS: readonly string[] = [...new Set(['wss://relay.zap.stream', ...RELAYS])];
+export const LIVE_RELAYS: readonly string[] = [...new Set([LIVE_RELAY, ...RELAYS])];
 
 const stations = new WeakMap<NostrEvent, MediaItem | null>();
 function asStation(event: NostrEvent): MediaItem | null {

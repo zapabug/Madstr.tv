@@ -12,7 +12,6 @@ import { clip, hashtagsOf, isHttpUrl, tagValue, type MediaItem, type NostrEventL
 
 export const STATION_KIND = 31237;
 export const LIVE_KIND = 30311;
-export const RADIO_RELAY = 'wss://relay.wavefunc.live';
 export const PAGE = 500; // the relay refuses a larger limit
 export const LIVE_FRESH_SECONDS = 60 * 60;
 export const START_TIMEOUT_MS = 10_000; // spec RA3: a station that does not start within 10 s

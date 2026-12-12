@@ -5,15 +5,21 @@
 // It only relays bytes; parsing happens in the browser. The feed URL comes from
 // the user, so it is treated as hostile: http(s) only, no private / loopback /
 // link-local targets (checked on every connection, which also covers redirects
-// and DNS rebinding), capped size, capped time, capped redirects.
+// and DNS rebinding), capped size, capped time, capped redirects. It is only
+// for feeds: the whole fetch has a deadline (an idle timeout alone lets a host
+// that drips a byte now and then hold it open), and a body that does not start
+// like XML is refused at its first bytes (audit 2026-12-12 M4).
 
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
 import { isIP } from 'node:net';
+import type { Readable } from 'node:stream';
 
 const MAX_BYTES = 20 * 1024 * 1024;
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 15000; // no bytes for this long: give up
+const TOTAL_MS = 30000; // the whole fetch, redirects and body included (planning.md, audit 2026-12-12)
+const MAX_LEADING = 1024; // whitespace allowed before the first '<'
 const MAX_REDIRECTS = 3;
 
 export class ProxyError extends Error {
@@ -59,12 +65,13 @@ function safeLookup(hostname: string, options: dns.LookupOptions, callback: Look
   });
 }
 
-function requestOnce(target: URL): Promise<http.IncomingMessage> {
+function requestOnce(target: URL, deadline: number): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
     const client = target.protocol === 'https:' ? https : http;
     const host = target.hostname.replace(/^\[|\]$/g, '');
     if (isIP(host) && isPrivateAddress(host)) return reject(new ProxyError(403, 'Address not allowed'));
-
+    // The rest of the deadline for this hop; it fires a tick later at the earliest, when `req` exists.
+    const timer = setTimeout(() => req.destroy(new ProxyError(504, 'Feed timed out')), Math.max(0, deadline - Date.now()));
     const req = client.request(
       target,
       {
@@ -76,31 +83,54 @@ function requestOnce(target: URL): Promise<http.IncomingMessage> {
           accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.1',
         },
       },
-      resolve,
+      res => { clearTimeout(timer); resolve(res); },
     );
     req.on('timeout', () => req.destroy(new ProxyError(504, 'Feed timed out')));
-    req.on('error', err => reject(err instanceof ProxyError ? err : new ProxyError(502, 'Could not reach feed')));
+    req.on('error', err => {
+      clearTimeout(timer);
+      reject(err instanceof ProxyError ? err : new ProxyError(502, 'Could not reach feed'));
+    });
     req.end();
   });
 }
 
 type net_LookupFunction = NonNullable<http.RequestOptions['lookup']>;
 
-function readBody(res: http.IncomingMessage): Promise<Buffer> {
+/** Does a body that starts with these bytes look like XML? 'more' while only whitespace (or nothing) came yet.
+ *  A byte-order mark is allowed; UTF-16 feeds (their mark first) are let through for the browser to judge. */
+export function xmlStart(head: Buffer): 'xml' | 'not' | 'more' {
+  let i = 0;
+  if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) i = 3;
+  else if ((head[0] === 0xff && head[1] === 0xfe) || (head[0] === 0xfe && head[1] === 0xff)) return 'xml';
+  while (i < head.length && (head[i] === 0x20 || head[i] === 0x09 || head[i] === 0x0a || head[i] === 0x0d)) i++;
+  if (i === head.length) return head.length > MAX_LEADING ? 'not' : 'more';
+  return head[i] === 0x3c ? 'xml' : 'not';
+}
+
+/** The body, refused when it is too big, does not start like XML, or is not all in by `deadline`. */
+export function readBody(res: Readable, deadline: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
+    let checked = false;
+    const fail = (error: ProxyError) => {
+      clearTimeout(timer);
+      res.destroy();
+      reject(error);
+    };
+    const timer = setTimeout(() => fail(new ProxyError(504, 'Feed timed out')), Math.max(0, deadline - Date.now()));
     res.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > MAX_BYTES) {
-        res.destroy();
-        reject(new ProxyError(413, 'Feed too large'));
-        return;
-      }
+      if (size > MAX_BYTES) return fail(new ProxyError(413, 'Feed too large'));
       chunks.push(chunk);
+      if (!checked) {
+        const verdict = xmlStart(Buffer.concat(chunks));
+        if (verdict === 'not') return fail(new ProxyError(502, 'Not a feed'));
+        checked = verdict === 'xml';
+      }
     });
-    res.on('end', () => resolve(Buffer.concat(chunks)));
-    res.on('error', () => reject(new ProxyError(502, 'Feed download failed')));
+    res.on('end', () => { clearTimeout(timer); resolve(Buffer.concat(chunks)); });
+    res.on('error', () => fail(new ProxyError(502, 'Feed download failed')));
   });
 }
 
@@ -112,9 +142,10 @@ export async function fetchFeedBytes(rawUrl: string): Promise<Buffer> {
     throw new ProxyError(400, 'Invalid URL');
   }
 
+  const deadline = Date.now() + TOTAL_MS;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (target.protocol !== 'http:' && target.protocol !== 'https:') throw new ProxyError(400, 'Only http(s) feeds');
-    const res = await requestOnce(target);
+    const res = await requestOnce(target, deadline);
     const status = res.statusCode ?? 502;
 
     if (status >= 300 && status < 400 && res.headers.location) {
@@ -130,7 +161,7 @@ export async function fetchFeedBytes(rawUrl: string): Promise<Buffer> {
       res.resume();
       throw new ProxyError(502, `Feed returned HTTP ${status}`);
     }
-    return readBody(res);
+    return readBody(res, deadline);
   }
   throw new ProxyError(502, 'Too many redirects');
 }

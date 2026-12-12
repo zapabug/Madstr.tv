@@ -1,7 +1,8 @@
 # feat-tv-remote: the TV remote, the TV layout, leaving on Back
 
-Status: **PROPOSED** (spec written 2026-11-17 from the `/vibe-therapist` session; zapa settled the choices
-below the same day). Not being built yet; it gets its own branch `feat/tv-remote` when it starts.
+Status: **DONE** — built on `feat/tv-remote` (TV1-TV7, 2026-11-17), confirmed by zapa on his TV ("all work"),
+merged and shipped as Android 1.6. (Spec written 2026-11-17 from the `/vibe-therapist` session; zapa settled the
+choices below the same day.)
 
 From zapa, 2026-11-17: "usually the problem is moving from playlist to play pause keys"; "on the tv the screen is
 really wide and the pictures are not getting enclosed also the playlist icons are too big"; "qr should pop out

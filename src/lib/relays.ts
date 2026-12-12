@@ -36,5 +36,11 @@ export const SIGNER_RELAYS: readonly string[] = [
   'wss://nos.lol',
 ];
 
+/** Radio's stations (kind 31237) live on the WaveFunc relay (feat-radio §RA2); it refuses a `limit` over 500. */
+export const RADIO_RELAY = 'wss://relay.wavefunc.live';
+
+/** Live shows (NIP-53, kind 30311): zap.stream's relay, then the content relays (feat-radio §RA3b). */
+export const LIVE_RELAY = 'wss://relay.zap.stream';
+
 /** Where a follow list is looked for: the index relays first, then the content relays. */
 export const CONTACT_RELAYS: readonly string[] = [...new Set([...LOOKUP_RELAYS, ...CONTENT_RELAYS])];

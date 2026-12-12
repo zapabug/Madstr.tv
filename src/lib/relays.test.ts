@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTACT_RELAYS, CONTENT_RELAYS, LOOKUP_RELAYS, SIGNER_RELAYS } from './relays.ts';
+import { CONTACT_RELAYS, CONTENT_RELAYS, LIVE_RELAY, LOOKUP_RELAYS, RADIO_RELAY, SIGNER_RELAYS } from './relays.ts';
 
-const all = { CONTENT_RELAYS, LOOKUP_RELAYS, SIGNER_RELAYS, CONTACT_RELAYS };
+const all = { CONTENT_RELAYS, LOOKUP_RELAYS, SIGNER_RELAYS, CONTACT_RELAYS, RADIO: [RADIO_RELAY], LIVE: [LIVE_RELAY] };
 
 test('every relay is a secure websocket address and appears once per list', () => {
   for (const [name, list] of Object.entries(all)) {

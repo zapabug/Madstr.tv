@@ -7,7 +7,7 @@ This file lists useful commands for testing and deploying the app on an Android 
 Make sure ADB Debugging (Network) is enabled on the TV.
 
 ```bash
-adb connect 192.168.1.75:5555
+adb connect <tv-ip>:5555
 ```
 
 ## 2. Run with Live Reload (Development)
@@ -68,7 +68,7 @@ adb devices
 ### Explicitly Disconnect Device
 
 ```bash
-adb disconnect 192.168.1.75:5555
+adb disconnect <tv-ip>:5555
 ```
 
 ## 5. Clean Android Build Artifacts

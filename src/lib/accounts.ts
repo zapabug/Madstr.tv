@@ -6,7 +6,7 @@ import type { EventTemplate, NostrEvent } from 'applesauce-core/helpers';
 import { RELAYS, eventStore, pool } from './applesauce.ts';
 import { isNativeApp } from './platform.ts';
 import { publishToFirst } from './publishFirst.ts';
-import { RETURN_KEY, loginLink, readAnswer, safeReturn } from './signerCallback.ts';
+import { RETURN_KEY, hasAnswer, loginLink, nonceFrom, parsePending, readAnswer, storePending, type PendingLogin } from './signerCallback.ts';
 import { askForKeyUntilAnswered, reconnect, withTimeout } from './reconnect.ts';
 import { SIGNER_RELAYS } from './relays.ts';
 import { clearSession, loadSession, parseCredential, saveSession } from './session.ts';
@@ -110,8 +110,13 @@ async function connectNative(): Promise<Signer> {
 /** Leave for Amber; it comes back to this page with the public key (handled by takeSignerAnswer). If the page
  *  is still in front after a few seconds, no signer app took the link. */
 function connectAmberWeb(): Promise<Signer> {
-  try { localStorage.setItem(RETURN_KEY, location.hash || '#/'); } catch { /* back to the board then */ }
-  window.location.href = loginLink(`${location.origin}${location.pathname}`);
+  const nonce = nonceFrom(crypto.getRandomValues(new Uint8Array(16)));
+  try {
+    localStorage.setItem(RETURN_KEY, storePending({ nonce, route: location.hash || '#/', at: Date.now() }));
+  } catch {
+    return Promise.reject(new Error('This browser blocks storage, so the signer’s answer could not be checked. Use the QR code.'));
+  }
+  window.location.href = loginLink(`${location.origin}${location.pathname}`, nonce);
   return new Promise((_resolve, reject) => {
     window.setTimeout(() => {
       if (document.visibilityState === 'visible') reject(new Error('No signer app opened. Install Amber, or use the QR code.'));
@@ -120,14 +125,20 @@ function connectAmberWeb(): Promise<Signer> {
 }
 
 /** Coming back from Amber's login: keep the key it sent, tidy the address and go back to where the page was.
- *  Runs before the first render, so the router reads the right place. */
+ *  Only the answer to a login started on this device counts (signerCallback.ts); any other is dropped from the
+ *  address and the saved login stays as it was. Runs before the first render, so the router reads the right place. */
 function takeSignerAnswer(): void {
-  const pubkey = readAnswer(location.search);
-  if (!pubkey) return;
-  saveSession({ type: 'amber-web', pubkey });
-  let back: string | null = null;
-  try { back = localStorage.getItem(RETURN_KEY); localStorage.removeItem(RETURN_KEY); } catch { /* fine */ }
-  history.replaceState(null, '', `${location.pathname}${safeReturn(back)}`);
+  if (!hasAnswer(location.search)) return;
+  let pending: PendingLogin | null = null;
+  try { pending = parsePending(localStorage.getItem(RETURN_KEY)); } catch { /* no login waiting then */ }
+  const pubkey = readAnswer(location.search, pending, Date.now());
+  if (pubkey && pending) {
+    saveSession({ type: 'amber-web', pubkey });
+    try { localStorage.removeItem(RETURN_KEY); } catch { /* fine */ }
+    history.replaceState(null, '', `${location.pathname}${pending.route}`);
+    return;
+  }
+  history.replaceState(null, '', `${location.pathname}${location.hash}`);
 }
 
 async function connectSigner(): Promise<Signer> {
@@ -316,8 +327,9 @@ export function startQrLogin(): QrLogin {
       // The first get_public_key is usually lost (the signer is not listening yet — see
       // nostrconnect-first-request-lost-before-signer-listens): repeat it every 5 s until an answer arrives.
       await askForKeyUntilAnswered(remote, QR_TIMEOUT_MS);
-      saveSession({ type: 'nip46', nbunksec: remote.getNbunksec() });
+      // You may have pressed Cancel while the key was on its way: then nothing is kept for the next launch.
       if (cancelled) { void remote.close(); return; }
+      saveSession({ type: 'nip46', nbunksec: remote.getNbunksec() });
       await complete(wrapRemote(remote));
     } catch (error) {
       void remote.close();
