@@ -327,8 +327,9 @@ export function startQrLogin(): QrLogin {
       // The first get_public_key is usually lost (the signer is not listening yet — see
       // nostrconnect-first-request-lost-before-signer-listens): repeat it every 5 s until an answer arrives.
       await askForKeyUntilAnswered(remote, QR_TIMEOUT_MS);
-      saveSession({ type: 'nip46', nbunksec: remote.getNbunksec() });
+      // You may have pressed Cancel while the key was on its way: then nothing is kept for the next launch.
       if (cancelled) { void remote.close(); return; }
+      saveSession({ type: 'nip46', nbunksec: remote.getNbunksec() });
       await complete(wrapRemote(remote));
     } catch (error) {
       void remote.close();
