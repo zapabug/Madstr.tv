@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Board } from './components/Board.tsx';
 import { Cursor } from './components/Cursor.tsx';
 import { Dock } from './components/Dock.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Engine } from './components/Engine.tsx';
 import { LeavePrompt } from './components/LeavePrompt.tsx';
 import { QrLoginPopup } from './components/QrLogin.tsx';
@@ -60,7 +61,9 @@ export function App() {
           </div>
         </header>
       )}
-      {route.page === 'board' ? <Board /> : <Viewer key={`${route.mode}/${route.filter}`} route={route} />}
+      <ErrorBoundary recover="board" resetKey={hash}>
+        {route.page === 'board' ? <Board /> : <Viewer key={`${route.mode}/${route.filter}`} route={route} />}
+      </ErrorBoundary>
       {!theater && <Dock />}
       <Engine />
       <LeavePrompt />
